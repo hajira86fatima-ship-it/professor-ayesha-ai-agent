@@ -3,7 +3,21 @@ import streamlit as st
 from google import genai
 from google.genai import types
 from pypdf import PdfReader
+import time
 
+
+def ask_gemini(client, contents, system_prompt):
+    for attempt in range(4):
+        try:
+            return client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=contents,
+                config=types.GenerateContentConfig(system_instruction=system_prompt),
+            )
+        except Exception:
+            time.sleep(5)
+    return None  
+    
 st.set_page_config(
     page_title="Professor Ayesha's Assistant",
     page_icon="🎓",
@@ -124,7 +138,7 @@ Syllabus PDF Excerpts:
 {context if context else "No matching PDF text found; answer clearly using standard course concepts."}
 """
 
-    contents = []
+    contents = []                       
     for m in st.session_state.messages[:-1]:
         role = "user" if m["role"] == "user" else "model"
         contents.append(
@@ -132,16 +146,14 @@ Syllabus PDF Excerpts:
         )
     contents.append(
         types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
-    )
 
-    with st.spinner("Professor Ayesha notes check kar rahi hain..."):
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=contents,
-            config=types.GenerateContentConfig(system_instruction=system_prompt),
-        )
+            with st.spinner("Professor Ayesha notes check kar rahi hain..."):
+    response = ask_gemini(client, contents, system_prompt)
 
+if response is None:
+    reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
+else:
     reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi."
-    st.session_state.messages.append({"role": "assistant", "content": reply})
-    with st.chat_message("assistant"):
-        st.markdown(reply)
+st.session_state.messages.append({"role": "assistant", "content": reply})
+with st.chat_message("assistant"):
+    st.markdown(reply)
