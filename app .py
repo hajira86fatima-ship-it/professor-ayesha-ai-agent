@@ -15,7 +15,7 @@ st.set_page_config(
 
 # Configuration
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_NAME = "gemini-3.8-flash"
+MODEL_NAME = "gemini-flash-latest"
 
 # Secure API key: Streamlit Cloud > Settings > Secrets
 api_key = None
