@@ -29,7 +29,7 @@ SUBJECT_KEYWORDS = {
 @st.cache_data(show_spinner=False)
 def load_repo_pdfs() -> list[tuple[str, int, str]]:
     chunks: list[tuple[str, int, str]] = []
-    for pdf_path in sorted(Path(".").glob("*.pdf")):
+    for pdf_path in sorted(Path(".").rglob("*.pdf")):
         reader = PdfReader(str(pdf_path))
         for page_num, page in enumerate(reader.pages, start=1):
             text = (page.extract_text() or "").strip()
