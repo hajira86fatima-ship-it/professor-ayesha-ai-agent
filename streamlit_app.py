@@ -13,9 +13,9 @@ st.set_page_config(
 st.title("🎓 Professor Ayesha's Assistant")
 st.caption("Multi-Subject AI Teaching Assistant — Virtual Reality, Internet of Things & Deep Learning")
 
-api_key = st.secrets.get("GEMINI_API_KEY"= 
+api_key = st.secrets.get("GEMINI_API_KEY",Ab8RN6KqgO9Do7LFaLfq0a1PWcoFm27vqCsxzdoxArcevU-vYA" 
 if not api_key:
-    st.error("Streamlit Secrets mein `GEMINI_API_KEY` "AQ.Ab8RN6KqgO9Do7LFaLfq0a1PWcoFm27vqCsxzdoxArcevU-vYA")
+st,error( `GEMINI_API_KEY missing in streamlite secrets.")
     st.stop()
 
 client = genai.Client(api_key=api_key)
