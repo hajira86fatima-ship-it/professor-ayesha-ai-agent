@@ -136,7 +136,7 @@ Syllabus PDF Excerpts:
 
     with st.spinner("Professor Ayesha notes check kar rahi hain..."):
         response = client.models.generate_content(
-            model="gemini-3.8-flash",
+            model="gemini-3.8-flash-lite",
             contents=contents,
             config=types.GenerateContentConfig(system_instruction=system_prompt),
         )
