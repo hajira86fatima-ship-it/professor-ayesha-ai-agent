@@ -150,10 +150,10 @@ Syllabus PDF Excerpts:
     with st.spinner("Professor Ayesha notes check kar rahi hain..."):
          response = ask_gemini(client, contents, system_prompt)
         
-    if response is None:
-    reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
+  if response is None:
+      reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
   else:
-    reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi."
-  st.session_state.messages.append({"role": "assistant", "content": reply})
-  with st.chat_message("assistant"):
-    st.markdown(reply)
+      reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi." 
+st.session_state.messages.append({"role": "assistant", "content": reply})
+ with st.chat_message("assistant"):
+     st.markdown(reply)
