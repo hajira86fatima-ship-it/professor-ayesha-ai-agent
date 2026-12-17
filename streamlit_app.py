@@ -15,8 +15,8 @@ st.caption("Multi-Subject AI Teaching Assistant — Virtual Reality, Internet of
 
 api_key = st.secrets.get("GEMINI_API_KEY","") 
 if not api_key:
-st.error("GEMINI_API_KEY missing in Streamlit secrets.")                      
-    st.stop()
+st.error    ("GEMINI_API_KEY missing in Streamlit secrets.")                      
+    st.    stop()
 
 client = genai.Client(api_key=api_key)
 
