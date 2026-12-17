@@ -13,7 +13,7 @@ st.set_page_config(
 st.title("🎓 Professor Ayesha's Assistant")
 st.caption("Multi-Subject AI Teaching Assistant — Virtual Reality, Internet of Things & Deep Learning")
 
-api_key = st.secrets.get("GEMINI_API_KEY",Ab8RN6KqgO9Do7LFaLfq0a1PWcoFm27vqCsxzdoxArcevU-vYA" 
+api_key = st.secrets.get("GEMINI_API_KEY","" 
 if not api_key:
 st,error( `GEMINI_API_KEY missing in streamlite secrets.")
     st.stop()
