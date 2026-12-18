@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from datetime import datetime
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -18,16 +19,17 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.2rem; max-width: 920px; }
-    .hero-card {
+    .block-container { padding-top: 1.1rem; max-width: 960px; }
+    .welcome-card {
       background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
       color: #ffffff;
-      padding: 18px 20px;
+      padding: 18px 22px;
       border-radius: 16px;
       margin-bottom: 14px;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
     }
-    .hero-card h1 { font-size: 1.45rem; margin: 0 0 8px 0; line-height: 1.2; font-weight: 700; }
+    .welcome-card h2 { font-size: 1.35rem; margin: 0 0 6px 0; line-height: 1.25; font-weight: 700; }
+    .welcome-card p { margin: 0 0 10px 0; font-size: 0.96rem; color: #e2f8f5; }
     .pill {
       display: inline-block;
       background: rgba(255, 255, 255, 0.16);
@@ -48,24 +50,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-HERO_HTML = """
-<div class="hero-card">
-  <h1>Professor Ayesha's AI Teaching Assistant</h1>
-  <span class="pill">Subject: Virtual Reality, IoT &amp; Deep Learning</span>
-  <span class="pill">RAG + Viva Examiner + Search</span>
-</div>
-"""
-
-img_path = Path("Professor Ayesha's AI Learning Dashboard.png")
-if img_path.exists():
-    col_img, col_txt = st.columns([1, 5], vertical_alignment="center")
-    with col_img:
-        st.image(str(img_path), width=96)
-    with col_txt:
-        st.markdown(HERO_HTML, unsafe_allow_html=True)
-else:
-    st.markdown(HERO_HTML, unsafe_allow_html=True)
-
 SUBJECT_PROMPTS = {
     "Virtual Reality": (
         "You are Professor Ayesha, a clear and encouraging university teaching assistant "
@@ -83,6 +67,48 @@ SUBJECT_PROMPTS = {
         "and evaluation clearly, grounding answers in the uploaded syllabus notes when available."
     ),
 }
+
+# Session state
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "user_api_key" not in st.session_state:
+    st.session_state.user_api_key = ""
+if "viva_question" not in st.session_state:
+    st.session_state.viva_question = ""
+if "report_history" not in st.session_state:
+    st.session_state.report_history = []
+if "selected_subject" not in st.session_state:
+    st.session_state.selected_subject = "Virtual Reality"
+if "last_agent_output" not in st.session_state:
+    st.session_state.last_agent_output = ""
+
+# 1. Animated Avatar Welcome Banner
+img_path = Path("Professor Ayesha's AI Learning Dashboard.png")
+welcome_html = f"""
+<div class="welcome-card">
+  <h2>Assalamualaikum! Main Professor Ayesha hoon 👋</h2>
+  <p>Aaj kaunsa topic padhna ya test karna hai? Neeche se subject chuniye ya side panel se mode badaliye.</p>
+  <span class="pill">Active Topic: {st.session_state.selected_subject}</span>
+  <span class="pill">Auto Study Agent + Voice Viva + Report Card</span>
+</div>
+"""
+
+if img_path.exists():
+    col_img, col_txt = st.columns([1, 5], vertical_alignment="center")
+    with col_img:
+        st.image(str(img_path), width=115)
+    with col_txt:
+        st.markdown(welcome_html, unsafe_allow_html=True)
+else:
+    st.markdown(welcome_html, unsafe_allow_html=True)
+
+topic_cols = st.columns(3)
+for idx, topic_name in enumerate(SUBJECT_PROMPTS.keys()):
+    with topic_cols[idx]:
+        label = f"✅ {topic_name}" if st.session_state.selected_subject == topic_name else topic_name
+        if st.button(label, key=f"topic_btn_{topic_name}", use_container_width=True):
+            st.session_state.selected_subject = topic_name
+            st.rerun()
 
 
 def get_gemini_api_key() -> str:
@@ -148,7 +174,7 @@ def extract_pdf_text(uploaded_files) -> str:
 
 
 def ask_gemini(client: genai.Client, contents, system_prompt: str):
-    models_to_try = ["gemini-3.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash"]
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]
     last_error = None
 
     for model_name in models_to_try:
@@ -180,6 +206,10 @@ def build_system_prompt(subject: str, mode: str, syllabus_text: str) -> str:
             "Act as a university viva examiner. Ask focused oral exam questions, evaluate the student's "
             "answer out of 10, highlight gaps, and ask one follow-up question."
         ),
+        "Auto Study Agent": (
+            "Act as an autonomous app-only study agent. Check syllabus gaps, create 2 viva questions and "
+            "2 short MCQs, and build a crisp 3-day revision plan citing exact PDF/page references."
+        ),
     }.get(mode, "Answer clearly and concisely.")
 
     prompt = (
@@ -194,22 +224,28 @@ def build_system_prompt(subject: str, mode: str, syllabus_text: str) -> str:
     return prompt
 
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "user_api_key" not in st.session_state:
-    st.session_state.user_api_key = ""
-if "viva_question" not in st.session_state:
-    st.session_state.viva_question = ""
-
+# Sidebar
 with st.sidebar:
     st.title("🎓 Professor Ayesha")
+    subject_list = list(SUBJECT_PROMPTS.keys())
     subject = st.selectbox(
         "Subject",
-        ["Virtual Reality", "Internet of Things", "Deep Learning"],
+        subject_list,
+        index=subject_list.index(st.session_state.selected_subject),
     )
+    if subject != st.session_state.selected_subject:
+        st.session_state.selected_subject = subject
+        st.rerun()
+
     mode = st.radio(
         "Study Mode",
-        ["Doubt Solver", "Topic Summary", "Practice Quiz", "Viva Examiner"],
+        [
+            "Doubt Solver",
+            "Topic Summary",
+            "Practice Quiz",
+            "Viva Examiner",
+            "Auto Study Agent",
+        ],
     )
 
     api_key_input = st.text_input(
@@ -232,11 +268,33 @@ with st.sidebar:
         accept_multiple_files=True,
     )
 
+    st.divider()
+    st.subheader("📊 Progress & Report Card")
+    count = len(st.session_state.report_history)
+    st.caption(f"Completed Viva Evaluations: **{count}**")
+    if count > 0:
+        report_lines = [
+            "# Professor Ayesha — Student Progress Report",
+            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            "",
+        ]
+        for idx, item in enumerate(st.session_state.report_history, start=1):
+            report_lines.append(f"## Attempt {idx} ({item['subject']})")
+            report_lines.append(f"**Question:** {item['question']}\n")
+            report_lines.append(f"**Feedback:**\n{item['feedback']}\n")
+            report_lines.append("---\n")
+        st.download_button(
+            "Download Report Card (.md)",
+            data="\n".join(report_lines),
+            file_name="professor_ayesha_report_card.md",
+        )
+
     if st.button("Clear Chat"):
         st.session_state.messages = []
         st.session_state.viva_question = ""
         st.rerun()
 
+subject = st.session_state.selected_subject
 st.caption(f"Subject: **{subject}** | Mode: **{mode}**")
 
 api_key = get_gemini_api_key()
@@ -250,7 +308,7 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 
 if mode == "Viva Examiner":
-    st.subheader("Viva Examiner Agent")
+    st.subheader("🎙️ Viva Examiner Agent (Text or Voice)")
     viva_topic = st.text_input("Viva focus area", value=subject)
 
     if st.button("Ask Viva Question"):
@@ -258,7 +316,7 @@ if mode == "Viva Examiner":
             f"Ask ONE challenging university viva question for {subject} "
             f"(topic: {viva_topic}), grounded in the syllabus if available."
         )
-        with st.spinner("Examiner is framing a question..."):
+        with st.spinner("Professor Ayesha is framing a question..."):
             res = ask_gemini(client, q_prompt, system_prompt)
             if isinstance(res, str):
                 st.error(f"API/Model error: `{res}`")
@@ -267,19 +325,83 @@ if mode == "Viva Examiner":
 
     if st.session_state.viva_question:
         st.info(st.session_state.viva_question)
-        student_ans = st.text_area("Your viva answer", height=120)
-        if st.button("Evaluate Answer") and student_ans.strip():
-            eval_prompt = (
-                f"Question: {st.session_state.viva_question}\n"
-                f"Student Answer: {student_ans.strip()}\n"
-                "Grade out of 10, mention missing syllabus points, and ask one follow-up."
-            )
-            with st.spinner("Evaluating..."):
-                res = ask_gemini(client, eval_prompt, system_prompt)
+        student_ans = st.text_area("Type your viva answer (or use voice below)", height=110)
+
+        audio_ans = None
+        if hasattr(st, "audio_input"):
+            audio_ans = st.audio_input("Record your spoken viva answer (optional)")
+
+        if st.button("Evaluate Answer") and (student_ans.strip() or audio_ans is not None):
+            with st.spinner("Evaluating your answer..."):
+                if audio_ans is not None:
+                    audio_bytes = audio_ans.read()
+                    eval_contents = [
+                        types.Part.from_bytes(data=audio_bytes, mime_type="audio/wav"),
+                        (
+                            f"Question: {st.session_state.viva_question}\n"
+                            "Listen to the student's spoken answer, transcribe the key points, "
+                            "grade out of 10, mention missing syllabus points, and ask one follow-up."
+                        ),
+                    ]
+                else:
+                    eval_contents = (
+                        f"Question: {st.session_state.viva_question}\n"
+                        f"Student Answer: {student_ans.strip()}\n"
+                        "Grade out of 10, mention missing syllabus points, and ask one follow-up."
+                    )
+
+                res = ask_gemini(client, eval_contents, system_prompt)
                 if isinstance(res, str):
                     st.error(f"API/Model error: `{res}`")
                 else:
-                    st.markdown(res.text or "No evaluation returned.")
+                    feedback = res.text or "No evaluation returned."
+                    st.markdown(feedback)
+                    st.session_state.report_history.append({
+                        "subject": subject,
+                        "question": st.session_state.viva_question,
+                        "feedback": feedback,
+                    })
+
+elif mode == "Auto Study Agent":
+    st.subheader("🤖 Professor Ayesha — Auto Study Agent (App-Only)")
+    st.caption("Koi external tool connect nahi — sab kuch yahin chalega.")
+
+    focus_topic = st.text_input(
+        "Aaj ka topic ya weak point likhein",
+        placeholder="e.g., Vanishing Gradient, TinyML, MQTT vs CoAP",
+    )
+
+    if st.button("Run Auto Agent"):
+        agent_prompt = (
+            f"You are Professor Ayesha's autonomous study agent for {subject}.\n"
+            f"Target topic / weak area: {focus_topic or 'Full syllabus overview'}.\n"
+            f"Syllabus notes:\n{syllabus_text[:12000]}\n\n"
+            "Complete these 3 steps clearly:\n"
+            "1. **Syllabus Gap Check:** List 3 key exam concepts from the notes.\n"
+            "2. **Mini Viva + Quiz:** 2 viva questions and 2 short MCQs with answer key.\n"
+            "3. **3-Day Revision Plan:** Day 1, Day 2, Day 3 checklist."
+        )
+        with st.spinner("Agent step-by-step plan bana raha hai..."):
+            res = ask_gemini(client, agent_prompt, system_prompt)
+            if isinstance(res, str):
+                st.error(f"API/Model error: `{res}`")
+            else:
+                output = res.text or ""
+                st.session_state.last_agent_output = output
+                st.markdown(output)
+                st.download_button(
+                    "Download Agent Plan (.md)",
+                    data=output,
+                    file_name=f"{subject.lower().replace(' ', '_')}_auto_agent.md",
+                )
+    elif st.session_state.last_agent_output:
+        st.markdown(st.session_state.last_agent_output)
+        st.download_button(
+            "Download Agent Plan (.md)",
+            data=st.session_state.last_agent_output,
+            file_name=f"{subject.lower().replace(' ', '_')}_auto_agent.md",
+        )
+
 else:
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
