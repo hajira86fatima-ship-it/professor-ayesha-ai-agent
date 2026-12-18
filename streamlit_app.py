@@ -3,9 +3,6 @@ from pathlib import Path
 import streamlit as st
 from google import genai
 from google.genai import types
-import streamlit as st
-from google import genai
-from google.genai import types
 
 try:
     from pypdf import PdfReader
@@ -45,24 +42,50 @@ def get_gemini_api_key() -> str:
     return os.environ.get("GEMINI_API_KEY", "").strip()
 
 
-def extract_pdf_text(uploaded_files) -> str:
-    if not uploaded_files or PdfReader is None:
-        return ""
+@st.cache_data(show_spinner=False)
+def load_repo_syllabus_text(syllabus_dir: str = "syllabus") -> tuple[str, list[str]]:
+    folder = Path(syllabus_dir)
+    if not folder.exists() or PdfReader is None:
+        return "", []
     chunks = []
-    for file in uploaded_files:
+    names = []
+    for pdf_path in sorted(folder.glob("*.pdf")):
+        names.append(pdf_path.name)
         try:
-            reader = PdfReader(file)
-            pages = []
-            for idx, page in enumerate(reader.pages, start=1):
-                txt = (page.extract_text() or "").strip()
-                if txt:
-                    pages.append(f"[Page {idx}] {txt}")
+            reader = PdfReader(str(pdf_path))
+            pages = [
+                f"[Page {i}] {(p.extract_text() or '').strip()}"
+                for i, p in enumerate(reader.pages, start=1)
+                if (p.extract_text() or "").strip()
+            ]
             if pages:
-                chunks.append(f"### Syllabus: {file.name}\n" + "\n".join(pages))
+                chunks.append(f"### Syllabus: {pdf_path.name}\n" + "\n".join(pages))
         except Exception as exc:
-            chunks.append(f"### Syllabus: {file.name}\n(Could not read PDF: {exc})")
-    joined = "\n\n".join(chunks)
-    return joined[:24000]
+            chunks.append(f"### Syllabus: {pdf_path.name}\n(Could not read PDF: {exc})")
+    return "\n\n".join(chunks)[:24000], names
+
+
+def extract_pdf_text(uploaded_files) -> str:
+    parts = []
+    repo_text, _ = load_repo_syllabus_text("syllabus")
+    if repo_text:
+        parts.append(repo_text)
+
+    if uploaded_files and PdfReader is not None:
+        for file in uploaded_files:
+            try:
+                reader = PdfReader(file)
+                pages = [
+                    f"[Page {i}] {(p.extract_text() or '').strip()}"
+                    for i, p in enumerate(reader.pages, start=1)
+                    if (p.extract_text() or "").strip()
+                ]
+                if pages:
+                    parts.append(f"### Uploaded Syllabus: {file.name}\n" + "\n".join(pages))
+            except Exception as exc:
+                parts.append(f"### Uploaded Syllabus: {file.name}\n(Could not read PDF: {exc})")
+
+    return "\n\n".join(parts)[:24000]
 
 
 def ask_gemini(client: genai.Client, contents, system_prompt: str):
@@ -125,6 +148,12 @@ with st.sidebar:
     )
     if api_key_input != st.session_state.user_api_key:
         st.session_state.user_api_key = api_key_input
+
+    _, repo_pdf_names = load_repo_syllabus_text("syllabus")
+    if repo_pdf_names:
+        st.caption("Repo PDFs loaded: " + ", ".join(repo_pdf_names))
+    else:
+        st.caption("Repo PDFs: none in syllabus/ folder")
 
     uploaded_pdfs = st.file_uploader(
         "Upload Syllabus PDFs",
