@@ -14,7 +14,43 @@ st.set_page_config(
     page_icon="🎓",
     layout="wide",
 )
-
+st.markdown(
+    """
+    <style>
+    .block-container { padding-top: 1.2rem; max-width: 920px; }
+    .hero-card {
+      background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+      color: #ffffff;
+      padding: 18px 20px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    }
+    .hero-card h1 { font-size: 1.45rem; margin: 0 0 8px 0; line-height: 1.2; font-weight: 700; }
+    .pill {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-right: 6px;
+    }
+    [data-testid="stChatMessage"] {
+      border-radius: 14px;
+      padding: 10px 14px;
+      border: 1px solid rgba(15, 118, 110, 0.22);
+      background-color: #f8fafc;
+      margin-bottom: 10px;
+    }
+    </style>
+    <div class="hero-card">
+      <h1>Professor Ayesha’s AI Teaching Assistant</h1>
+      <span class="pill">Subject: Virtual Reality, IoT &amp; Deep Learning</span>
+      <span class="pill">RAG + Quiz Ready</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 SUBJECT_PROMPTS = {
     "Virtual Reality": (
         "You are Professor Ayesha, a clear and encouraging university teaching assistant "
