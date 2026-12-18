@@ -90,6 +90,8 @@ def extract_pdf_text(uploaded_files) -> str:
 
 def ask_gemini(client: genai.Client, contents, system_prompt: str):
     models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    tools = [{"google_search": {}}]
+
     for model_name in models_to_try:
         try:
             return client.models.generate_content(
@@ -98,10 +100,21 @@ def ask_gemini(client: genai.Client, contents, system_prompt: str):
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     temperature=0.4,
+                    tools=tools,
                 ),
             )
         except Exception:
-            continue
+            try:
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=0.4,
+                    ),
+                )
+            except Exception:
+                continue
     return None
 
 
@@ -113,13 +126,15 @@ def build_system_prompt(subject: str, mode: str, syllabus_text: str) -> str:
         "Practice Quiz": "Generate 5 practice questions (MCQs + short answer) with an answer key at the bottom.",
     }.get(mode, "Answer clearly and concisely.")
 
-    prompt = f"{base}\nCurrent mode: {mode}. {mode_instructions}"
+    prompt = (
+        f"{base}\nCurrent mode: {mode}. {mode_instructions}\n"
+        "Rule for out-of-syllabus questions: First check the uploaded syllabus material. "
+        "If the answer is in the syllabus, ground it there with page/file references. "
+        "If it is NOT in the syllabus, explicitly start with 'Note: Not in uploaded syllabus — answering from general/web knowledge.' "
+        "and then provide a clear, accurate answer."
+    )
     if syllabus_text:
-        prompt += (
-            "\n\nUse the following uploaded syllabus material as your primary reference. "
-            "If something is not covered in the notes, say so clearly before giving general guidance:\n"
-            f"{syllabus_text}"
-        )
+        prompt += f"\n\nUploaded syllabus material:\n{syllabus_text}"
     return prompt
 
 
