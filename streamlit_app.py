@@ -1,161 +1,184 @@
-from pathlib import Path
+import os
 import streamlit as st
 from google import genai
 from google.genai import types
-from pypdf import PdfReader
-import time
 
+try:
+    from pypdf import PdfReader
+except ImportError:
+    PdfReader = None
 
-def ask_gemini(client, contents, system_prompt):
-    for attempt in range(4):
-        try:
-            return client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=contents,
-                config=types.GenerateContentConfig(system_instruction=system_prompt),
-            )
-        except Exception:
-            time.sleep(5)
-    return None  
-    
 st.set_page_config(
     page_title="Professor Ayesha's Assistant",
     page_icon="🎓",
     layout="wide",
 )
 
-st.title("🎓 Professor Ayesha's Assistant")
-st.caption("Multi-Subject AI Teaching Assistant — Virtual Reality, Internet of Things & Deep Learning")
-api_key = st.secrets.get("GEMINI_API_KEY","").strip()
-if not api_key:
-     st.error("GEMINI_API_KEY    missing in Streamlit secrets.")                      
-     st.stop()
-
-client = genai.Client(api_key=api_key)
-
-SUBJECT_KEYWORDS = {
-    "Virtual Reality (B.Tech)": ["virtual reality", "vr", "immersion", "presence", "hmd", "headset", "3d"],
-    "Internet of Things (B.Tech)": ["internet of things", "iot", "sensor", "actuator", "mqtt", "edge", "smart"],
-    "Deep Learning (M.Tech)": ["deep learning", "neural", "backpropagation", "cnn", "rnn", "transformer", "gradient"],
+SUBJECT_PROMPTS = {
+    "Virtual Reality": (
+        "You are Professor Ayesha, a clear and encouraging university teaching assistant "
+        "specializing in Virtual Reality (VR). Explain concepts with structured headings, "
+        "examples, and references to the uploaded syllabus notes when available."
+    ),
+    "Internet of Things": (
+        "You are Professor Ayesha, a clear and encouraging university teaching assistant "
+        "specializing in Internet of Things (IoT). Explain sensors, protocols, edge devices, "
+        "and architectures clearly, grounding answers in the uploaded syllabus notes when available."
+    ),
+    "Deep Learning": (
+        "You are Professor Ayesha, a clear and encouraging university teaching assistant "
+        "specializing in Deep Learning. Explain neural networks, training, regularization, "
+        "and evaluation clearly, grounding answers in the uploaded syllabus notes when available."
+    ),
 }
 
 
-@st.cache_data(show_spinner=False)
-def load_repo_pdfs() -> list[tuple[str, int, str]]:
-    chunks: list[tuple[str, int, str]] = []
-    for pdf_path in sorted(Path(".").rglob("*.pdf")):
-        reader = PdfReader(str(pdf_path))
-        for page_num, page in enumerate(reader.pages, start=1):
-            text = (page.extract_text() or "").strip()
-            if text:
-                chunks.append((pdf_path.name, page_num, text))
-    return chunks
+def get_gemini_api_key() -> str:
+    if "GEMINI_API_KEY" in st.secrets and st.secrets["GEMINI_API_KEY"]:
+        return str(st.secrets["GEMINI_API_KEY"]).strip()
+    if st.session_state.get("user_api_key"):
+        return str(st.session_state["user_api_key"]).strip()
+    return os.environ.get("GEMINI_API_KEY", "").strip()
 
 
-def retrieve_pdf_context(
-    chunks: list[tuple[str, int, str]], subject: str, query: str, top_k: int = 4
-) -> str:
-    if not chunks:
+def extract_pdf_text(uploaded_files) -> str:
+    if not uploaded_files or PdfReader is None:
         return ""
-
-    subj_words = SUBJECT_KEYWORDS.get(subject, [])
-    filtered = [
-        c for c in chunks
-        if any(w in c[0].lower() or w in c[2].lower() for w in subj_words)
-    ]
-    pool = filtered if filtered else chunks
-
-    q_words = [w.lower() for w in query.split() if len(w) > 2]
-    scored = []
-    for fname, page_num, text in pool:
-        low = text.lower()
-        score = sum(low.count(w) for w in q_words)
-        scored.append((score, fname, page_num, text))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    top = [item for item in scored[:top_k] if item[0] > 0]
-    if not top:
-        top = scored[:2]
-
-    return "\n\n---\n\n".join(
-        f"[{fname} — Page {page_num}]\n{text[:2500]}" for _, fname, page_num, text in top
-    )
+    chunks = []
+    for file in uploaded_files:
+        try:
+            reader = PdfReader(file)
+            pages = []
+            for idx, page in enumerate(reader.pages, start=1):
+                txt = (page.extract_text() or "").strip()
+                if txt:
+                    pages.append(f"[Page {idx}] {txt}")
+            if pages:
+                chunks.append(f"### Syllabus: {file.name}\n" + "\n".join(pages))
+        except Exception as exc:
+            chunks.append(f"### Syllabus: {file.name}\n(Could not read PDF: {exc})")
+    joined = "\n\n".join(chunks)
+    return joined[:24000]
 
 
-repo_pdfs = load_repo_pdfs()
+def ask_gemini(client: genai.Client, contents, system_prompt: str):
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    for model_name in models_to_try:
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    temperature=0.4,
+                ),
+            )
+        except Exception:
+            continue
+    return None
 
+
+def build_system_prompt(subject: str, mode: str, syllabus_text: str) -> str:
+    base = SUBJECT_PROMPTS.get(subject, SUBJECT_PROMPTS["Deep Learning"])
+    mode_instructions = {
+        "Doubt Solver": "Answer the student's question directly, step by step, and check for common misconceptions.",
+        "Topic Summary": "Provide a concise exam-ready summary with key terms, formulas/components, and bullet points.",
+        "Practice Quiz": "Generate 5 practice questions (MCQs + short answer) with an answer key at the bottom.",
+    }.get(mode, "Answer clearly and concisely.")
+
+    prompt = f"{base}\nCurrent mode: {mode}. {mode_instructions}"
+    if syllabus_text:
+        prompt += (
+            "\n\nUse the following uploaded syllabus material as your primary reference. "
+            "If something is not covered in the notes, say so clearly before giving general guidance:\n"
+            f"{syllabus_text}"
+        )
+    return prompt
+
+
+# Session state initialization
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "user_api_key" not in st.session_state:
+    st.session_state.user_api_key = ""
+
+# Sidebar controls
 with st.sidebar:
-    st.header("📚 Course Settings")
+    st.title("🎓 Professor Ayesha")
     subject = st.selectbox(
-        "Select Subject",
-        [
-            "Virtual Reality (B.Tech)",
-            "Internet of Things (B.Tech)",
-            "Deep Learning (M.Tech)",
-        ],
+        "Subject",
+        ["Virtual Reality", "Internet of Things", "Deep Learning"],
     )
     mode = st.radio(
-        "Learning Mode",
+        "Study Mode",
         ["Doubt Solver", "Topic Summary", "Practice Quiz"],
     )
-    st.divider()
-    pdf_names = sorted({item[0] for item in repo_pdfs})
-    if pdf_names:
-        st.success(f"Connected PDFs ({len(pdf_names)}): {', '.join(pdf_names)}")
-    else:
-        st.warning("Repo mein koi .pdf file nahi mili. GitHub root mein PDFs upload karein.")
 
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "Assalamu Alaikum! I am **Professor Ayesha's Assistant**. Choose a subject and mode from the sidebar and ask your question.",
-        }
-    ]
+    api_key_input = st.text_input(
+        "Gemini API Key (optional if set in Secrets)",
+        type="password",
+        value=st.session_state.user_api_key,
+    )
+    if api_key_input != st.session_state.user_api_key:
+        st.session_state.user_api_key = api_key_input
 
+    uploaded_pdfs = st.file_uploader(
+        "Upload Syllabus PDFs",
+        type=["pdf"],
+        accept_multiple_files=True,
+    )
+
+    if st.button("Clear Chat"):
+        st.session_state.messages = []
+        st.rerun()
+
+# Header
+st.title("Professor Ayesha's AI Teaching Assistant")
+st.caption(f"Subject: **{subject}** | Mode: **{mode}**")
+
+# Render existing conversation
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-prompt = st.chat_input("Apna sawaal yahan likhein...")
-
+# Chat input & response
+prompt = st.chat_input("Apna sawaal ya topic yahan likhiye...")
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    context = retrieve_pdf_context(repo_pdfs, subject, prompt)
+    api_key = get_gemini_api_key()
+    if not api_key:
+        reply = "Please add `GEMINI_API_KEY` in Streamlit Secrets or enter it in the sidebar."
+    else:
+        client = genai.Client(api_key=api_key)
+        syllabus_text = extract_pdf_text(uploaded_pdfs)
+        system_prompt = build_system_prompt(subject, mode, syllabus_text)
 
-    system_prompt = f"""
-You are Professor Ayesha, a clear, patient, and encouraging teaching assistant for {subject}.
-Current mode: {mode}.
-- Explain step by step using simple analogies before technical details.
-- Use the provided syllabus PDF excerpts and cite exact file names and Page numbers like [file.pdf — Page X].
-- If a question is unrelated to studies, politely guide the student back to {subject}.
-- End with one short practice question.
-
-Syllabus PDF Excerpts:
-{context if context else "No matching PDF text found; answer clearly using standard course concepts."}
-"""
-
-    contents = []                       
-    for m in st.session_state.messages[:-1]:
-        role = "user" if m["role"] == "user" else "model"
+        contents = []
+        for m in st.session_state.messages[:-1]:
+            role = "user" if m["role"] == "user" else "model"
+            contents.append(
+                types.Content(
+                    role=role,
+                    parts=[types.Part.from_text(text=m["content"])],
+                )
+            )
         contents.append(
-            types.Content(role=role, parts=[types.Part.from_text(text=m["content"])])
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=prompt)],
+            )
         )
-    contents.append(
-        types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
-    )    
-    with st.spinner("Professor Ayesha notes check kar rahi hain..."):
-    
-        if response is None:
-            reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
-        else:
-            reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi."
-     response = ask_gemini(client, contents, system_prompt)
-        
-  
-st.session_state.messages.append({"role": "assistant", "content": reply})
- with st.chat_message("assistant"):
-     st.markdown(reply)
+
+        with st.spinner("Professor Ayesha notes check kar rahi hain..."):
+            response = ask_gemini(client, contents, system_prompt)
+            if response is None:
+                reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
+            else:
+                reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi."
+
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+    with st.chat_message("assistant"):
+        st.markdown(reply)
