@@ -89,7 +89,7 @@ def extract_pdf_text(uploaded_files) -> str:
 
 
 def ask_gemini(client: genai.Client, contents, system_prompt: str):
-    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    models_to_try = ["gemini-3-flash", "gemini-2.5-flash"]
     last_error = None
 
     for model_name in models_to_try:
