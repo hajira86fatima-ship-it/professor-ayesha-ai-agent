@@ -90,32 +90,25 @@ def extract_pdf_text(uploaded_files) -> str:
 
 def ask_gemini(client: genai.Client, contents, system_prompt: str):
     models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
-    tools = [{"google_search": {}}]
+    last_error = None
 
     for model_name in models_to_try:
-        try:
-            return client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
+        for use_search in (True, False):
+            try:
+                config = types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     temperature=0.4,
-                    tools=tools,
-                ),
-            )
-        except Exception:
-            try:
+                    tools=[{"google_search": {}}] if use_search else None,
+                )
                 return client.models.generate_content(
                     model=model_name,
                     contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=0.4,
-                    ),
+                    config=config,
                 )
-            except Exception:
+            except Exception as exc:
+                last_error = f"{model_name} (search={use_search}): {exc}"
                 continue
-    return None
+    return last_error
 
 
 def build_system_prompt(subject: str, mode: str, syllabus_text: str) -> str:
@@ -224,6 +217,8 @@ if prompt:
             response = ask_gemini(client, contents, system_prompt)
             if response is None:
                 reply = "Google ka server abhi busy hai. Thodi der baad dobara try karo."
+            elif isinstance(response, str):
+                reply = f"API/Model error: `{response}`"
             else:
                 reply = response.text or "Maaf kijiye, main abhi jawab nahi de paayi."
 
