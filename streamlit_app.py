@@ -42,15 +42,33 @@ st.markdown(
       background-color: #f8fafc;
       margin-bottom: 10px;
     }
-    </style>
-    <div class="hero-card">
-      <h1>Professor Ayesha’s AI Teaching Assistant</h1>
-      <span class="pill">Subject: Virtual Reality, IoT &amp; Deep Learning</span>
-      <span class="pill">RAG + Quiz Ready</span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+    img_path = Path("Professor Ayesha's AI Learning Dashboard.png")
+if img_path.exists():
+    col_img, col_txt = st.columns([1, 5], vertical_alignment="center")
+    with col_img:
+        st.image(str(img_path), width=96)
+    with col_txt:
+        st.markdown(
+            """
+            <div class="hero-card">
+              <h1>Professor Ayesha's AI Teaching Assistant</h1>
+              <span class="pill">Subject: Virtual Reality, IoT &amp; Deep Learning</span>
+              <span class="pill">RAG + Quiz Ready</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+else:
+        st.markdown(
+            """
+            <div class="hero-card">
+              <h1>Professor Ayesha's AI Teaching Assistant</h1>
+              <span class="pill">Subject: Virtual Reality, IoT &amp; Deep Learning</span>
+              <span class="pill">RAG + Quiz Ready</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 SUBJECT_PROMPTS = {
     "Virtual Reality": (
         "You are Professor Ayesha, a clear and encouraging university teaching assistant "
