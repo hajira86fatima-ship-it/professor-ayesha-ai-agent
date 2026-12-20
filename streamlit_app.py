@@ -52,6 +52,11 @@ st.markdown(
             background: linear-gradient(180deg, #EDF2F7 0%, #F8FAFC 100%);
             border-right: 1px solid #CBD5E1;
         }
+        .pa-avatar-frame img {
+            border-radius: 16px;
+            border: 2px solid #CBD5E1;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -67,6 +72,30 @@ def discover_pdfs() -> list[str]:
             if ap not in found:
                 found.append(ap)
     return sorted(found)
+
+
+def discover_avatar() -> str | None:
+    preferred_names = [
+        "professor_ayesha",
+        "ayesha",
+        "avatar",
+        "profile",
+        "teacher",
+    ]
+    roots = [d for d in ["assets", "images", "static", "."] if os.path.isdir(d)]
+    candidates: list[str] = []
+    for r in roots:
+        for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif"):
+            for p in glob.glob(os.path.join(r, ext)):
+                low = os.path.basename(p).lower()
+                if "banner" in low or "bg" in low or "syllabus" in low:
+                    continue
+                candidates.append(p)
+    for pref in preferred_names:
+        for p in candidates:
+            if pref in os.path.basename(p).lower():
+                return p
+    return sorted(candidates)[0] if candidates else None
 
 
 def route_pdfs(paths: list[str], subject: str) -> list[str]:
@@ -228,9 +257,18 @@ def run_agent(
     )
 
 
+avatar_path = discover_avatar()
+
 with st.sidebar:
     st.title("Professor Ayesha")
     st.caption("B.Tech & M.Tech AI Teaching Agent")
+    if avatar_path:
+        st.markdown('<div class="pa-avatar-frame">', unsafe_allow_html=True)
+        st.image(avatar_path, caption="Professor Ayesha", use_container_width=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+    else:
+        st.info("Tip: Add an avatar image (e.g. assets/professor_ayesha.png) to GitHub for the sidebar portrait.")
+
     subject = st.selectbox("Subject", list(SUBJECT_CONFIG.keys()))
     mode = st.radio(
         "Mode",
@@ -266,17 +304,26 @@ with st.sidebar:
         st.rerun()
 
 cfg = SUBJECT_CONFIG[subject]
-st.markdown(
-    f"""
-    <div style="background:{cfg['bg']}; padding:20px 24px; border-radius:16px; border:1px solid #CBD5E1; margin-bottom:16px;">
-        <h2 style="margin:0; color:#0F172A;">Professor Ayesha's AI Teaching Agent</h2>
-        <p style="margin:6px 0 0 0; color:{cfg['accent']}; font-weight:700;">
-            {subject} — {mode} • {cfg['code']} Track • English Only + Agent Tools + Google Search
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+hero_left, hero_right = st.columns([5, 1] if avatar_path else [1, 0.01])
+
+with hero_left:
+    st.markdown(
+        f"""
+        <div style="background:{cfg['bg']}; padding:22px 26px; border-radius:18px; border:1px solid #CBD5E1; margin-bottom:16px;">
+            <h2 style="margin:0; color:#0F172A;">Professor Ayesha's AI Teaching Agent</h2>
+            <p style="margin:6px 0 0 0; color:{cfg['accent']}; font-weight:700;">
+                {subject} — {mode} • {cfg['code']} Track • English Only + Agent Tools + Google Search
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+if avatar_path:
+    with hero_right:
+        st.markdown('<div class="pa-avatar-frame">', unsafe_allow_html=True)
+        st.image(avatar_path, use_container_width=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
 state_key = f"chat_{subject}_{mode}"
 st.session_state.setdefault(state_key, [])
