@@ -14,40 +14,30 @@ st.set_page_config(
 
 API_KEY = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", ""))
 if not API_KEY:
-    st.error("GEMINI_API_KEY is missing. Add it under Streamlit Cloud -> Settings -> Secrets.")
+    st.error("GEMINI_API_KEY is missing in Streamlit Secrets.")
     st.stop()
 
 client = genai.Client(api_key=API_KEY)
-
-MODEL_CANDIDATES = [
-    "gemini-3.5-flash-lite",
-    "gemini-3-flash",
-]
+MODEL_CANDIDATES = ["gemini-3.5-flash-lite", "gemini-3-flash"]
 
 SUBJECT_CONFIG: dict[str, dict[str, Any]] = {
     "Virtual Reality": {
         "code": "VR",
-        "banner_bg": "linear-gradient(135deg, #DBEAFE 0%, #E0F2FE 55%, #CCFBF1 100%)",
-        "banner_text": "#0F172A",
+        "keywords": ["vr", "virtual", "reality", "xr", "hmd"],
+        "bg": "linear-gradient(135deg, #DBEAFE 0%, #E0F2FE 55%, #CCFBF1 100%)",
         "accent": "#0F766E",
-        "subtitle": "B.Tech Virtual Reality • Headsets, 3D Rendering, Spatial Audio & Presence",
-        "keywords": ["vr", "virtual", "reality", "hmd", "stereoscopic", "unity", "xr"],
     },
     "Internet of Things": {
         "code": "IoT",
-        "banner_bg": "linear-gradient(135deg, #DCFCE7 0%, #E0F2FE 55%, #ECFCCB 100%)",
-        "banner_text": "#0F172A",
+        "keywords": ["iot", "mqtt", "sensor", "arduino", "lora", "zigbee"],
+        "bg": "linear-gradient(135deg, #DCFCE7 0%, #E0F2FE 55%, #ECFCCB 100%)",
         "accent": "#047857",
-        "subtitle": "B.Tech Internet of Things • Sensors, MQTT, Edge Nodes, Protocols & Actuators",
-        "keywords": ["iot", "internet", "things", "mqtt", "sensor", "zigbee", "lora", "arduino"],
     },
     "Deep Learning": {
         "code": "DL",
-        "banner_bg": "linear-gradient(135deg, #EDE9FE 0%, #E0E7FF 55%, #FCE7F3 100%)",
-        "banner_text": "#1E1B4B",
+        "keywords": ["dl", "deep", "cnn", "rnn", "lstm", "transformer", "gan"],
+        "bg": "linear-gradient(135deg, #EDE9FE 0%, #E0E7FF 55%, #FCE7F3 100%)",
         "accent": "#5B21B6",
-        "subtitle": "M.Tech Deep Learning • Neural Networks, CNN, RNN, Transformers & Optimization",
-        "keywords": ["dl", "deep", "learning", "cnn", "rnn", "lstm", "transformer", "backprop", "gan"],
     },
 }
 
@@ -55,87 +45,12 @@ st.markdown(
     """
     <style>
         .stApp {
-            background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 55%, #F1F5F9 100%);
+            background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 60%, #F1F5F9 100%);
             color: #0F172A;
         }
         [data-testid="stSidebar"] {
             background: linear-gradient(180deg, #EDF2F7 0%, #F8FAFC 100%);
             border-right: 1px solid #CBD5E1;
-        }
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] .stMarkdown,
-        [data-testid="stSidebar"] .stCaption,
-        [data-testid="stSidebar"] summary {
-            color: #0F172A !important;
-        }
-        [data-testid="stSidebar"] [data-baseweb="select"] > div,
-        [data-testid="stSidebar"] [data-baseweb="select"] span,
-        [data-testid="stSidebar"] [data-baseweb="select"] input {
-            background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            -webkit-text-fill-color: #0F172A !important;
-        }
-        [data-testid="stSidebar"] [data-baseweb="popover"] li,
-        [data-testid="stSidebar"] [data-baseweb="popover"] div {
-            color: #0F172A !important;
-            background-color: #FFFFFF !important;
-        }
-        [data-testid="stSidebar"] .stExpander details {
-            background-color: #FFFFFF !important;
-            border: 1px solid #CBD5E1 !important;
-            border-radius: 10px !important;
-        }
-        .pa-welcome {
-            background: #FFFFFF;
-            border: 1px solid #CBD5E1;
-            border-radius: 18px;
-            padding: 20px 24px;
-            margin-bottom: 16px;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-        }
-        .pa-welcome h3 {
-            margin: 0 0 6px 0;
-            color: #0F172A;
-            font-size: 1.2rem;
-            font-weight: 700;
-        }
-        .pa-welcome p {
-            margin: 0;
-            color: #334155;
-            font-size: 0.96rem;
-            line-height: 1.55;
-        }
-        .pa-badge {
-            display: inline-block;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            background: #E0F2FE;
-            color: #0369A1;
-            margin-bottom: 10px;
-        }
-        .pa-qa-card {
-            background: #FFFFFF;
-            border: 1px solid #CBD5E1;
-            border-radius: 16px;
-            padding: 18px 22px;
-            margin-bottom: 14px;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
-        }
-        .pa-q-label {
-            font-size: 0.78rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: #0369A1;
-            margin-bottom: 4px;
-        }
-        .pa-q-text {
-            font-size: 1.05rem;
-            font-weight: 600;
-            color: #0F172A;
-            margin-bottom: 4px;
         }
     </style>
     """,
@@ -144,87 +59,136 @@ st.markdown(
 
 
 def discover_pdfs() -> list[str]:
-    search_roots = [d for d in ["syllabus", "knowledge_base", "pdfs", "."] if os.path.isdir(d)]
+    roots = [d for d in ["syllabus", "knowledge_base", "pdfs", "."] if os.path.isdir(d)]
     found: list[str] = []
-    for root in search_roots:
-        for path in glob.glob(os.path.join(root, "**", "*.pdf"), recursive=True):
-            norm = os.path.abspath(path)
-            if norm not in found:
-                found.append(norm)
+    for r in roots:
+        for p in glob.glob(os.path.join(r, "**", "*.pdf"), recursive=True):
+            ap = os.path.abspath(p)
+            if ap not in found:
+                found.append(ap)
     return sorted(found)
 
 
-def discover_avatar() -> str | None:
-    search_roots = [d for d in ["assets", "images", "."] if os.path.isdir(d)]
-    for root in search_roots:
-        for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif"):
-            matches = sorted(glob.glob(os.path.join(root, ext)))
-            if matches:
-                return matches[0]
-    return None
-
-
-def route_pdfs_by_subject(all_paths: list[str], subject: str) -> list[str]:
+def route_pdfs(paths: list[str], subject: str) -> list[str]:
     cfg = SUBJECT_CONFIG[subject]
-    matched: list[str] = []
-    for p in all_paths:
-        low = p.lower()
-        parent_folder = os.path.basename(os.path.dirname(p)).lower()
-        if (
-            subject.lower() in low
-            or cfg["code"].lower() in parent_folder
-            or any(k in low for k in cfg["keywords"])
-        ):
-            matched.append(p)
-    return matched
+    return [
+        p
+        for p in paths
+        if subject.lower() in p.lower()
+        or cfg["code"].lower() in os.path.basename(os.path.dirname(p)).lower()
+        or any(k in p.lower() for k in cfg["keywords"])
+    ]
 
 
 @st.cache_resource(show_spinner="Uploading subject PDFs...")
 def upload_pdfs_cached(paths: tuple[str, ...]):
-    uploaded = []
+    out = []
     for p in paths:
         f = client.files.upload(file=p)
         while getattr(f, "state", None) and str(f.state).endswith("PROCESSING"):
             time.sleep(1)
             f = client.files.get(name=f.name)
-        uploaded.append((os.path.basename(p), f))
-    return uploaded
+        out.append((os.path.basename(p), f))
+    return out
 
 
-def build_agent_tools(active_subject: str, matched_pdf_names: list[str]):
-    def lookup_syllabus_coverage(subject: str) -> dict[str, Any]:
-        """Inspect PDF syllabus files routed strictly to the requested subject."""
-        if subject != active_subject:
-            return {
-                "status": "blocked",
-                "reason": f"Cross-subject access denied. Active subject is {active_subject}.",
-            }
-        return {
-            "status": "ok",
-            "subject": active_subject,
-            "pdf_count": len(matched_pdf_names),
-            "pdfs": matched_pdf_names,
-        }
+def google_search_fallback(query: str) -> str:
+    for m in MODEL_CANDIDATES:
+        try:
+            res = client.models.generate_content(
+                model=m,
+                contents=(
+                    "Answer this academic question clearly in English ONLY "
+                    f"(no Urdu/Hindi words) using Google Search:\n{query}"
+                ),
+                config=types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                    temperature=0.2,
+                ),
+            )
+            if res.text:
+                return f"**[From Google Search — Out of Syllabus]**\n\n{res.text.strip()}"
+        except Exception:
+            continue
+    return "Google Search fallback could not complete right now."
 
-    def save_study_plan(
-        subject: str,
-        days: int,
-        focus_topics: list[str],
-        goal: str = "Exam & Lab Readiness",
-    ) -> dict[str, Any]:
-        """Save a structured study plan for the active subject in session memory."""
-        plan = {
-            "subject": active_subject,
-            "requested_subject": subject,
-            "days": max(1, int(days)),
-            "goal": goal,
-            "focus_topics": focus_topics[:8],
-        }
-        st.session_state.setdefault("agent_study_plans", []).insert(0, plan)
-        return {"status": "saved", "plan": plan}
 
-    def log_viva_attempt(
-        topic: str,
-        score_out_of_10: float,
-        feedback: str,
+def ask_agent(contents: list[Any], user_q: str, subject: str, mode: str, pdf_names: list[str]) -> str:
+    sys_inst = (
+        f"You are Professor Ayesha's AI Teaching Agent for {subject}. Mode: {mode}. "
+        f"Matched PDFs: {', '.join(pdf_names) if pdf_names else 'None'}. "
+        "STRICT RULES: "
+        "1) Answer strictly in clear academic English ONLY — even if the user writes in Urdu, Roman Urdu, or Hindi, do NOT use any Urdu words. "
+        f"2) Stay strictly isolated to {subject}; never mix topics from other subjects. "
+        "3) Answer from the uploaded subject PDFs first. If the question is NOT covered in the PDFs or is out of syllabus, start your response with 'OUT_OF_SYLLABUS:' and briefly explain why."
     )
+    last_err = "No response generated."
+    for m in MODEL_CANDIDATES:
+        try:
+            res = client.models.generate_content(
+                model=m,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=sys_inst,
+                    temperature=0.2,
+                ),
+            )
+            text = (res.text or "").strip()
+            if text:
+                if not pdf_names or "OUT_OF_SYLLABUS:" in text or "out of syllabus" in text.lower():
+                    web_ans = google_search_fallback(user_q)
+                    cleaned = text.replace("OUT_OF_SYLLABUS:", "").strip()
+                    return f"{cleaned}\n\n{web_ans}" if cleaned else web_ans
+                return text
+        except Exception as e:
+            last_err = str(e)
+    return f"Model error: {last_err}"
+
+
+with st.sidebar:
+    st.title("Professor Ayesha")
+    st.caption("B.Tech & M.Tech AI Teaching Agent")
+    subject = st.selectbox("Subject", list(SUBJECT_CONFIG.keys()))
+    mode = st.radio("Mode", ["Doubt Solver", "Topic Summary", "Practice Quiz", "Viva"])
+
+    matched_paths = route_pdfs(discover_pdfs(), subject)
+    uploaded_pairs = upload_pdfs_cached(tuple(matched_paths)) if matched_paths else []
+    pdf_names = [n for n, _ in uploaded_pairs]
+    pdf_files = [f for _, f in uploaded_pairs]
+
+    st.markdown("---")
+    st.caption(f"Matched PDFs: {len(pdf_names)}")
+    for n in pdf_names:
+        st.write(f"• {n}")
+
+    if st.button("Clear Chat", use_container_width=True):
+        st.session_state.pop(f"chat_{subject}_{mode}", None)
+        st.rerun()
+
+cfg = SUBJECT_CONFIG[subject]
+st.markdown(
+    f"""
+    <div style="background:{cfg['bg']}; padding:20px 24px; border-radius:16px; border:1px solid #CBD5E1; margin-bottom:16px;">
+        <h2 style="margin:0; color:#0F172A;">Professor Ayesha's AI Teaching Agent</h2>
+        <p style="margin:6px 0 0 0; color:{cfg['accent']}; font-weight:700;">
+            {subject} — {mode} • {cfg['code']} Track • English Only + Google Search
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+state_key = f"chat_{subject}_{mode}"
+st.session_state.setdefault(state_key, [])
+
+prompt = st.chat_input(f"Ask a {subject} question (English reply only)...")
+if prompt:
+    contents: list[Any] = [*pdf_files, prompt]
+    with st.spinner(f"Thinking for {subject}..."):
+        answer = ask_agent(contents, prompt, subject, mode, pdf_names)
+    st.session_state[state_key].insert(0, (prompt, answer))
+
+for q, a in st.session_state[state_key]:
+    st.markdown(f"**Q:** {q}")
+    st.markdown(a)
+    st.divider()
