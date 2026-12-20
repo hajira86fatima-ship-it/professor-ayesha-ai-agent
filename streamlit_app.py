@@ -19,13 +19,13 @@ if not API_KEY:
 client = genai.Client(api_key=API_KEY)
 
 MODEL_CANDIDATES = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash",
 ]
 
 
 def generate_with_fallback(contents, config):
-    last_err = None
+    errors = []
     for model_name in MODEL_CANDIDATES:
         try:
             return client.models.generate_content(
@@ -34,9 +34,8 @@ def generate_with_fallback(contents, config):
                 config=config,
             )
         except Exception as e:
-            last_err = e
-            continue
-    raise last_err
+            errors.append(f"{model_name}: {e}")
+    raise RuntimeError("All models failed -> " + " | ".join(errors))
 
 
 SUBJECT_CONFIG = {
@@ -313,27 +312,26 @@ if not st.session_state[qa_key]:
         unsafe_allow_html=True,
     )
 
-input_key = f"input_{subject}_{mode}"
-question_text = st.text_area(
-    f"Ask a {subject} question (responses are in English)",
-    key=input_key,
-    height=95,
-    placeholder=f"Type your {subject} question here...",
-)
-
-col_btn, col_info = st.columns([1.4, 4.6])
 submitted_prompt = None
-with col_btn:
-    ask_clicked = st.button("Ask Question", type="primary", use_container_width=True)
-with col_info:
-    if mode == "Topic Summary" and st.button(f"Generate {subject} Topic Summary"):
+if mode == "Topic Summary" and not st.session_state[qa_key]:
+    if st.button(f"Generate {subject} Topic Summary", type="primary"):
         submitted_prompt = f"Provide a concise, structured topic summary for {subject}."
-    elif mode == "Practice Quiz" and st.button(f"Generate {subject} Practice Quiz"):
+elif mode == "Practice Quiz" and not st.session_state[qa_key]:
+    if st.button(f"Generate {subject} Practice Quiz", type="primary"):
         submitted_prompt = f"Generate 5 technical quiz questions with answers for {subject}."
-    elif mode == "Viva" and st.button(f"Start {subject} Viva Session"):
+elif mode == "Viva" and not st.session_state[qa_key]:
+    if st.button(f"Start {subject} Viva Session", type="primary"):
         submitted_prompt = f"Start a {subject} viva session with 2 core conceptual questions."
 
-if ask_clicked and question_text.strip():
+with st.form(key=f"ask_form_{subject}_{mode}", clear_on_submit=True):
+    question_text = st.text_area(
+        f"Ask a {subject} question (responses are in English)",
+        height=95,
+        placeholder=f"Type your {subject} question here...",
+    )
+    ask_submitted = st.form_submit_button("Ask Question", type="primary")
+
+if ask_submitted and question_text.strip():
     submitted_prompt = question_text.strip()
 
 if submitted_prompt:
@@ -348,8 +346,11 @@ if submitted_prompt:
     )
 
     with st.spinner(f"Preparing {subject} ({mode}) response..."):
-        res = generate_with_fallback(contents, config)
-        reply = res.text or "No response generated."
+        try:
+            res = generate_with_fallback(contents, config)
+            reply = res.text or "No response generated."
+        except Exception as err:
+            reply = f"Unable to generate response right now: {err}"
 
     st.session_state[qa_key].insert(0, {"question": submitted_prompt, "answer": reply})
 
