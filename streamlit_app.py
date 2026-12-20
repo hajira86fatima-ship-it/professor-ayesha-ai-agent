@@ -1,4 +1,3 @@
-This 
 import glob
 import os
 import time
@@ -370,8 +369,10 @@ def run_agent_turn(
                         return final_text, local_traces
                     break
 
-                model_content = response.candidates[0].content
-                loop_contents.append(model_content)
+                candidates = getattr(response, "candidates", None) or []
+                if not candidates or getattr(candidates[0], "content", None) is None:
+                    break
+                loop_contents.append(candidates[0].content)
 
                 response_parts: list[types.Part] = []
                 for fc in function_calls:
@@ -519,6 +520,4 @@ if submitted_prompt:
         contents.append(f"Question: {item['question']}\nAnswer: {item['answer']}")
     contents.append(submitted_prompt)
 
-    with st.spinner(f"Agent running for {subject} ({mode})..."):
-        reply, traces = run_agent_turn(
-            contents=contents,
+    with st.spinn
