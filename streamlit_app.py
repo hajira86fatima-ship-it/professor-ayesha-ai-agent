@@ -92,64 +92,150 @@ def upload_pdfs_cached(paths: tuple[str, ...]):
     return out
 
 
-def google_search_fallback(query: str) -> str:
-    for m in MODEL_CANDIDATES:
-        try:
-            res = client.models.generate_content(
-                model=m,
-                contents=(
-                    "Answer this academic question clearly in English ONLY "
-                    f"(no Urdu/Hindi words) using Google Search:\n{query}"
-                ),
-                config=types.GenerateContentConfig(
-                    tools=[types.Tool(google_search=types.GoogleSearch())],
-                    temperature=0.2,
-                ),
-            )
-            if res.text:
-                return f"**[From Google Search — Out of Syllabus]**\n\n{res.text.strip()}"
-        except Exception:
-            continue
-    return "Google Search fallback could not complete right now."
+def build_agent_tools(active_subject: str, pdf_names: list[str]):
+    def lookup_syllabus_coverage(subject: str) -> dict[str, Any]:
+        if subject != active_subject:
+            return {"status": "blocked", "reason": f"Active subject is {active_subject}."}
+        return {"status": "ok", "subject": active_subject, "pdfs": pdf_names}
+
+    def save_study_plan(days: int, focus_topics: list[str], goal: str = "Exam Readiness") -> dict[str, Any]:
+        plan = {
+            "subject": active_subject,
+            "days": max(1, int(days)),
+            "goal": goal,
+            "topics": focus_topics[:8],
+        }
+        st.session_state.setdefault("agent_plans", []).insert(0, plan)
+        return {"status": "saved", "plan": plan}
+
+    def log_viva_attempt(topic: str, score_out_of_10: float, feedback: str) -> dict[str, Any]:
+        entry = {
+            "subject": active_subject,
+            "topic": topic,
+            "score": round(max(0.0, min(10.0, float(score_out_of_10))), 1),
+            "feedback": feedback,
+        }
+        st.session_state.setdefault("agent_vivas", []).insert(0, entry)
+        return {"status": "logged", "entry": entry}
+
+    def record_quiz_result(score: int, total: int, weak_topics: list[str]) -> dict[str, Any]:
+        rec = {
+            "subject": active_subject,
+            "score": int(score),
+            "total": max(1, int(total)),
+            "weak_topics": weak_topics[:6],
+        }
+        st.session_state.setdefault("agent_quizzes", []).insert(0, rec)
+        return {"status": "recorded", "record": rec}
+
+    def search_web_for_out_of_syllabus(query: str) -> dict[str, Any]:
+        for m in MODEL_CANDIDATES:
+            try:
+                res = client.models.generate_content(
+                    model=m,
+                    contents=(
+                        "Answer strictly in English ONLY (no Urdu or Hindi words) "
+                        f"using Google Search:\n{query}"
+                    ),
+                    config=types.GenerateContentConfig(
+                        tools=[types.Tool(google_search=types.GoogleSearch())],
+                        temperature=0.2,
+                    ),
+                )
+                if res.text:
+                    return {"status": "ok", "answer": res.text.strip()}
+            except Exception:
+                continue
+        return {"status": "error", "answer": "Google Search fallback unavailable."}
+
+    registry = {
+        "lookup_syllabus_coverage": lookup_syllabus_coverage,
+        "save_study_plan": save_study_plan,
+        "log_viva_attempt": log_viva_attempt,
+        "record_quiz_result": record_quiz_result,
+        "search_web_for_out_of_syllabus": search_web_for_out_of_syllabus,
+    }
+    return list(registry.values()), registry
 
 
-def ask_agent(contents: list[Any], user_q: str, subject: str, mode: str, pdf_names: list[str]) -> str:
+def run_agent(
+    contents: list[Any],
+    user_q: str,
+    subject: str,
+    mode: str,
+    pdf_names: list[str],
+) -> tuple[str, list[str]]:
+    decls, registry = build_agent_tools(subject, pdf_names)
     sys_inst = (
-        f"You are Professor Ayesha's AI Teaching Agent for {subject}. Mode: {mode}. "
+        f"You are Professor Ayesha's AI Teaching Agent for {subject} (Mode: {mode}). "
         f"Matched PDFs: {', '.join(pdf_names) if pdf_names else 'None'}. "
         "STRICT RULES: "
-        "1) Answer strictly in clear academic English ONLY — even if the user writes in Urdu, Roman Urdu, or Hindi, do NOT use any Urdu words. "
-        f"2) Stay strictly isolated to {subject}; never mix topics from other subjects. "
-        "3) Answer from the uploaded subject PDFs first. If the question is NOT covered in the PDFs or is out of syllabus, start your response with 'OUT_OF_SYLLABUS:' and briefly explain why."
+        "1) Reply strictly in English ONLY — never use Urdu or Hindi words, even if asked in Roman Urdu or Hindi. "
+        f"2) Keep all answers strictly isolated to {subject}; never merge topics from other subjects. "
+        "3) Ground answers in the uploaded subject PDFs first. "
+        "4) For out-of-syllabus questions or missing PDFs, call search_web_for_out_of_syllabus and label the result [From Google Search — Out of Syllabus]. "
+        "5) In Agent Mode (or whenever requested), call save_study_plan, log_viva_attempt, record_quiz_result, or lookup_syllabus_coverage."
     )
-    last_err = "No response generated."
+    cfg = types.GenerateContentConfig(
+        system_instruction=sys_inst,
+        temperature=0.2,
+        tools=decls,
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+
+    last_err = "No response."
     for m in MODEL_CANDIDATES:
         try:
-            res = client.models.generate_content(
-                model=m,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=sys_inst,
-                    temperature=0.2,
-                ),
-            )
-            text = (res.text or "").strip()
-            if text:
-                if not pdf_names or "OUT_OF_SYLLABUS:" in text or "out of syllabus" in text.lower():
-                    web_ans = google_search_fallback(user_q)
-                    cleaned = text.replace("OUT_OF_SYLLABUS:", "").strip()
-                    return f"{cleaned}\n\n{web_ans}" if cleaned else web_ans
-                return text
+            loop_contents = list(contents)
+            local_traces: list[str] = []
+            for _ in range(4):
+                res = client.models.generate_content(
+                    model=m,
+                    contents=loop_contents,
+                    config=cfg,
+                )
+                calls = getattr(res, "function_calls", None) or []
+                if not calls:
+                    txt = (res.text or "").strip()
+                    if txt:
+                        return txt, local_traces
+                    break
+                cands = getattr(res, "candidates", None) or []
+                if not cands or getattr(cands[0], "content", None) is None:
+                    break
+                loop_contents.append(cands[0].content)
+                parts = []
+                for fc in calls:
+                    fn = registry.get(fc.name)
+                    out = fn(**dict(fc.args or {})) if fn else {"status": "error"}
+                    local_traces.append(f"{fc.name} -> {out.get('status', 'done')}")
+                    parts.append(
+                        types.Part(
+                            function_response=types.FunctionResponse(
+                                name=fc.name,
+                                response={"result": out},
+                            )
+                        )
+                    )
+                loop_contents.append(types.Content(role="user", parts=parts))
         except Exception as e:
             last_err = str(e)
-    return f"Model error: {last_err}"
+
+    web_fallback = registry["search_web_for_out_of_syllabus"](user_q).get("answer", "")
+    return (
+        f"Model error: {last_err}\n\n**[From Google Search — Out of Syllabus]**\n\n{web_fallback}",
+        ["search_web_for_out_of_syllabus -> fallback"],
+    )
 
 
 with st.sidebar:
     st.title("Professor Ayesha")
     st.caption("B.Tech & M.Tech AI Teaching Agent")
     subject = st.selectbox("Subject", list(SUBJECT_CONFIG.keys()))
-    mode = st.radio("Mode", ["Doubt Solver", "Topic Summary", "Practice Quiz", "Viva"])
+    mode = st.radio(
+        "Mode",
+        ["Agent Mode", "Doubt Solver", "Topic Summary", "Practice Quiz", "Viva"],
+    )
 
     matched_paths = route_pdfs(discover_pdfs(), subject)
     uploaded_pairs = upload_pdfs_cached(tuple(matched_paths)) if matched_paths else []
@@ -161,6 +247,20 @@ with st.sidebar:
     for n in pdf_names:
         st.write(f"• {n}")
 
+    plans = st.session_state.get("agent_plans", [])
+    vivas = st.session_state.get("agent_vivas", [])
+    quizzes = st.session_state.get("agent_quizzes", [])
+    st.caption(f"Logs — Plans: {len(plans)} | Viva: {len(vivas)} | Quiz: {len(quizzes)}")
+
+    if plans or vivas or quizzes:
+        with st.expander("Agent Logs"):
+            for p in plans[:3]:
+                st.caption(f"Plan ({p['subject']}): {p['days']}d — {', '.join(p['topics'])}")
+            for v in vivas[:3]:
+                st.caption(f"Viva ({v['subject']}): {v['topic']} ({v['score']}/10)")
+            for q in quizzes[:3]:
+                st.caption(f"Quiz ({q['subject']}): {q['score']}/{q['total']}")
+
     if st.button("Clear Chat", use_container_width=True):
         st.session_state.pop(f"chat_{subject}_{mode}", None)
         st.rerun()
@@ -171,7 +271,7 @@ st.markdown(
     <div style="background:{cfg['bg']}; padding:20px 24px; border-radius:16px; border:1px solid #CBD5E1; margin-bottom:16px;">
         <h2 style="margin:0; color:#0F172A;">Professor Ayesha's AI Teaching Agent</h2>
         <p style="margin:6px 0 0 0; color:{cfg['accent']}; font-weight:700;">
-            {subject} — {mode} • {cfg['code']} Track • English Only + Google Search
+            {subject} — {mode} • {cfg['code']} Track • English Only + Agent Tools + Google Search
         </p>
     </div>
     """,
@@ -181,14 +281,18 @@ st.markdown(
 state_key = f"chat_{subject}_{mode}"
 st.session_state.setdefault(state_key, [])
 
-prompt = st.chat_input(f"Ask a {subject} question (English reply only)...")
+prompt = st.chat_input(f"Ask a {subject} question or Agent Mode task (English only)...")
 if prompt:
     contents: list[Any] = [*pdf_files, prompt]
-    with st.spinner(f"Thinking for {subject}..."):
-        answer = ask_agent(contents, prompt, subject, mode, pdf_names)
-    st.session_state[state_key].insert(0, (prompt, answer))
+    with st.spinner(f"Agent running for {subject} ({mode})..."):
+        answer, traces = run_agent(contents, prompt, subject, mode, pdf_names)
+    st.session_state[state_key].insert(0, (prompt, answer, traces))
 
-for q, a in st.session_state[state_key]:
+for q, a, traces in st.session_state[state_key]:
     st.markdown(f"**Q:** {q}")
     st.markdown(a)
+    if traces:
+        with st.expander("Agent Tool Trace"):
+            for t in traces:
+                st.caption(f"• {t}")
     st.divider()
