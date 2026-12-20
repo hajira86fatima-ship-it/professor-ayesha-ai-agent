@@ -42,22 +42,25 @@ def generate_with_fallback(contents, config):
 SUBJECT_CONFIG = {
     "Virtual Reality": {
         "code": "VR",
-        "banner_bg": "linear-gradient(135deg, #0F172A 0%, #1E3A5F 55%, #0F766E 100%)",
-        "accent": "#99F6E4",
+        "banner_bg": "linear-gradient(135deg, #DBEAFE 0%, #E0F2FE 55%, #CCFBF1 100%)",
+        "banner_text": "#0F172A",
+        "accent": "#0F766E",
         "subtitle": "B.Tech Virtual Reality • Headsets, 3D Rendering, Spatial Audio & Presence",
         "keywords": ["vr", "virtual", "reality", "hmd", "stereoscopic", "unity", "xr"],
     },
     "Internet of Things": {
         "code": "IoT",
-        "banner_bg": "linear-gradient(135deg, #0B1F1A 0%, #134E4A 55%, #1D4ED8 100%)",
-        "accent": "#A7F3D0",
+        "banner_bg": "linear-gradient(135deg, #DCFCE7 0%, #E0F2FE 55%, #ECFCCB 100%)",
+        "banner_text": "#0F172A",
+        "accent": "#047857",
         "subtitle": "B.Tech Internet of Things • Sensors, MQTT, Edge Nodes, Protocols & Actuators",
         "keywords": ["iot", "internet", "things", "mqtt", "sensor", "zigbee", "lora", "arduino"],
     },
     "Deep Learning": {
         "code": "DL",
-        "banner_bg": "linear-gradient(135deg, #16102B 0%, #312E81 55%, #6D28D9 100%)",
-        "accent": "#DDD6FE",
+        "banner_bg": "linear-gradient(135deg, #EDE9FE 0%, #E0E7FF 55%, #FCE7F3 100%)",
+        "banner_text": "#1E1B4B",
+        "accent": "#5B21B6",
         "subtitle": "M.Tech Deep Learning • Neural Networks, CNN, RNN, Transformers & Optimization",
         "keywords": ["dl", "deep", "learning", "cnn", "rnn", "lstm", "transformer", "backprop", "gan"],
     },
@@ -67,28 +70,43 @@ st.markdown(
     """
     <style>
         .stApp {
-            background: radial-gradient(circle at top right, #EEF2FF 0%, #F8FAFC 45%, #F1F5F9 100%);
+            background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 55%, #F1F5F9 100%);
             color: #0F172A;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
-            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            background: linear-gradient(180deg, #EDF2F7 0%, #F8FAFC 100%);
+            border-right: 1px solid #CBD5E1;
         }
-        [data-testid="stSidebar"] * {
-            color: #F8FAFC !important;
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] .stMarkdown,
+        [data-testid="stSidebar"] .stCaption,
+        [data-testid="stSidebar"] summary {
+            color: #0F172A !important;
         }
-        [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div,
+        [data-testid="stSidebar"] [data-baseweb="select"] > div,
+        [data-testid="stSidebar"] [data-baseweb="select"] span,
+        [data-testid="stSidebar"] [data-baseweb="select"] input {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+        }
+        [data-baseweb="popover"] li,
+        [data-baseweb="popover"] div {
+            color: #0F172A !important;
+            background-color: #FFFFFF !important;
+        }
         [data-testid="stSidebar"] .stExpander details {
-            background-color: rgba(255, 255, 255, 0.06) !important;
-            border-color: rgba(255, 255, 255, 0.14) !important;
+            background-color: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 10px !important;
         }
         .pa-welcome {
-            background: rgba(255, 255, 255, 0.94);
+            background: #FFFFFF;
             border: 1px solid #CBD5E1;
             border-radius: 18px;
             padding: 20px 24px;
             margin-bottom: 16px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
         }
         .pa-welcome h3 {
             margin: 0 0 6px 0;
@@ -108,8 +126,8 @@ st.markdown(
             border-radius: 999px;
             font-size: 0.78rem;
             font-weight: 600;
-            background: #E2E8F0;
-            color: #0F172A;
+            background: #E0F2FE;
+            color: #0369A1;
             margin-bottom: 10px;
         }
         .pa-qa-card {
@@ -118,14 +136,14 @@ st.markdown(
             border-radius: 16px;
             padding: 18px 22px;
             margin-bottom: 14px;
-            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
         }
         .pa-q-label {
             font-size: 0.78rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.08em;
-            color: #1E3A5F;
+            color: #0369A1;
             margin-bottom: 4px;
         }
         .pa-q-text {
@@ -252,20 +270,20 @@ st.markdown(
     f"""
     <div style="
         background: {cfg['banner_bg']};
-        color: #FFFFFF;
+        color: {cfg['banner_text']};
         padding: 24px 28px;
         border-radius: 18px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+        border: 1px solid #CBD5E1;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
         margin-bottom: 16px;
     ">
-        <div style="font-size: 0.82rem; letter-spacing: 0.12em; text-transform: uppercase; color: {cfg['accent']}; font-weight: 600;">
+        <div style="font-size: 0.82rem; letter-spacing: 0.12em; text-transform: uppercase; color: {cfg['accent']}; font-weight: 700;">
             Professor Ayesha's AI Teaching Assistant • {cfg['code']} Track
         </div>
-        <h1 style="margin: 6px 0 6px 0; font-size: 1.85rem; color: #FFFFFF; font-weight: 700;">
+        <h1 style="margin: 6px 0 6px 0; font-size: 1.85rem; color: {cfg['banner_text']}; font-weight: 700;">
             {subject} — {mode}
         </h1>
-        <p style="margin: 0; color: #E2E8F0; font-size: 0.98rem;">
+        <p style="margin: 0; color: #334155; font-size: 0.98rem;">
             {cfg['subtitle']}
         </p>
     </div>
@@ -295,7 +313,6 @@ if not st.session_state[qa_key]:
         unsafe_allow_html=True,
     )
 
-# Question box + button right below it
 input_key = f"input_{subject}_{mode}"
 question_text = st.text_area(
     f"Ask a {subject} question (responses are in English)",
@@ -336,7 +353,6 @@ if submitted_prompt:
 
     st.session_state[qa_key].insert(0, {"question": submitted_prompt, "answer": reply})
 
-# Latest Q&A appears first at the top
 qa_list = st.session_state[qa_key]
 if qa_list:
     latest = qa_list[0]
